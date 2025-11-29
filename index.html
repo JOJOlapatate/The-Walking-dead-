@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TWD Nexus : Suivi Chronologique (MAJ 2025)</title>
+    <style>
+        /* --- VARIABLES DE COULEURS --- */
+        :root {
+            --bg-color: #1a1a1d;
+            --text-color: #e0e0e0;
+            --card-bg: #2c2c34;
+            /* Couleurs thématiques par série */
+            --accent-twd: #8b0000;   /* Rouge sang classique */
+            --accent-fear: #d4a017;  /* Jaune/Orange désert */
+            --accent-wb: #2e7d32;    /* Vert nature/jeunesse */
+            --accent-spinoff: #5c6bc0; /* Bleu froid/nouveau départ */
+            --watched-color: #4caf50; /* Vert succès */
+        }
+
+        /* --- FIX IPAD / TACTILE --- */
+        * {
+            /* Empêche le surlignage gris au tapotement sur iOS */
+            -webkit-tap-highlight-color: transparent;
+            /* Améliore la réactivité des boutons sur mobile en désactivant le double-tap zoom */
+            touch-action: manipulation;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px 10px; /* Padding réduit sur les côtés pour maximiser l'espace mobile */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            /* Empêche le "rebond" élastique de toute la page sur iOS */
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: 1.5em;
+            text-align: center;
+        }
+
+        /* --- HEADER & BARRE DE PROGRESSION --- */
+        .header-stats {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            margin-bottom: 25px;
+            text-align: center;
+            width: 95%;
+            max-width: 600px;
+        }
+        .progress-bar-container {
+            background: #444;
+            height: 12px; /* Un peu plus épais pour une meilleure visibilité mobile */
+            border-radius: 6px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: var(--watched-color);
+            width: 0%;
+            transition: width 0.5s ease-in-out;
+        }
+
+        /* --- CONTRÔLES (Boutons de mode) --- */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .mode-btn {
+            background: transparent;
+            border: 2px solid #555;
+            color: var(--text-color);
+            padding: 14px 20px; /* Zone de touche confortable */
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 0.9em;
+            transition: all 0.2s ease;
+            flex-grow: 1; /* Les boutons s'étirent pour remplir l'espace */
+            max-width: 200px;
+            text-align: center;
+            /* Important pour le tactile : supprime le délai */
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .mode-btn.active {
+            background: var(--text-color);
+            color: var(--bg-color);
+            border-color: var(--text-color);
+        }
+        
+        /* --- CONTENEUR DE LA TIMELINE --- */
+        #timeline-container {
+            max-width: 1000px;
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            padding-bottom: 60px; /* Espace en bas pour le scroll */
+        }
+
+        /* Styles spécifiques aux modes */
+        .layout-release { flex-direction: row; }
+        .layout-chrono { flex-direction: column; align-items: center; }
+
+        /* Séparateurs visuels pour le mode Chrono */
+        .chrono-separator {
+            width: 100%;
+            text-align: center;
+            margin: 30px 0 15px 0;
+            font-weight: bold;
+            color: #999;
+            position: relative;
+            font-size: 0.95em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .chrono-separator::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 0; right: 0;
+            height: 1px; background: #444; z-index: -1;
+        }
+        .chrono-separator span {
+            background: var(--bg-color); padding: 0 15px;
+        }
+
+
+        /* --- CARTE D'UNE SAISON (Node) --- */
+        .node {
+            background: var(--card-bg);
+            width: 48%; /* Deux colonnes sur mobile */
+            max-width: 220px; /* Max sur grand écran */
+            min-width: 140px;
+            padding: 18px;
+            border-radius: 12px;
+            position: relative;
+            border-left: 6px solid #555;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: transform 0.1s, background-color 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            /* Rends l'élément interactif sur iOS */
+            cursor: pointer;
+            user-select: none; 
+            -webkit-user-select: none;
+        }
+        
+        /* Petit effet visuel quand on appuie dessus */
+        .node:active {
+            transform: scale(0.97);
+            background-color: #363640;
+        }
+
+        /* Style quand la saison est vue */
+        .node.watched {
+            border-left-color: var(--watched-color);
+            opacity: 0.6; /* On grise un peu ce qui est fait */
+        }
+        .node.watched::after {
+            content: '✓';
+            position: absolute; top: 12px; right: 12px;
+            color: var(--watched-color); font-weight: bold; font-size: 1.4em;
+        }
+
+        /* Assignation des couleurs par série */
+        .twd-series { border-left-color: var(--accent-twd); }
+        .fear-series { border-left-color: var(--accent-fear); }
+        .wb-series { border-left-color: var(--accent-wb); }
+        .spinoff-series { border-left-color: var(--accent-spinoff); }
+
+        .series-title { font-size: 0.8em; opacity: 0.8; margin-bottom: 6px; text-transform: uppercase; }
+        .season-title { font-size: 1.1em; font-weight: bold; line-height: 1.2; }
+        .release-year { font-size: 0.75em; opacity: 0.6; margin-top: 15px; text-align: right;}
+
+
+        /* --- MODALE (Pop-up de détails) --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none; /* Caché par défaut */
+            justify-content: center; align-items: center;
+            z-index: 1000;
+            padding: 20px;
+            /* Empêche le scroll de l'arrière-plan quand la modale est ouverte sur iOS */
+            touch-action: none;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 16px;
+            max-width: 500px; width: 100%;
+            position: relative;
+            border-top: 6px solid #555;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            animation: modalFadeIn 0.2s ease-out;
+        }
+        @keyframes modalFadeIn {
+            from {opacity: 0; transform: translateY(20px);}
+            to {opacity: 1; transform: translateY(0);}
+        }
+
+        .close-modal {
+            position: absolute; top: 10px; right: 15px;
+            font-size: 2em;
+            padding: 10px; /* Zone de touche large pour fermer */
+            cursor: pointer; color: #aaa;
+            line-height: 0.7;
+        }
+
+        .modal-chrono-context {
+            background: rgba(0,0,0,0.3);
+            padding: 15px; margin: 20px 0;
+            border-radius: 10px; font-style: italic;
+            font-size: 0.95em; border-left: 4px solid #777;
+            line-height: 1.5;
+        }
+
+        .watch-btn {
+            width: 100%; padding: 18px; /* Gros bouton facile à taper */
+            margin-top: 15px; border: none; border-radius: 12px;
+            font-size: 1.1em; font-weight: bold; text-transform: uppercase;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+             /* Important pour la réactivité iOS */
+            touch-action: manipulation;
+        }
+        .watch-btn:active { transform: scale(0.97); }
+
+        .watch-btn.not-watched { background: var(--watched-color); color: white; }
+        .watch-btn.is-watched { background: #d32f2f; color: white; }
+        
+        /* Badge "Futur" pour les séries non sorties */
+        .future-badge {
+            display: inline-block; background: #555; font-size: 0.7em; 
+            padding: 2px 6px; border-radius: 4px; margin-left: 5px; vertical-align: middle;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>TWD Nexus</h1>
+
+    <div class="header-stats">
+        <div style="font-size: 0.9em; text-transform: uppercase; opacity: 0.8;">Progression de l'Univers</div>
+        <div style="font-size: 1.6em; font-weight: bold; margin: 8px 0;"><span id="progress-text">0%</span></div>
+        <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="mode-btn active" ontouchend="setMode('release')">Ordre de Sortie</button>
+        <button class="mode-btn" ontouchend="setMode('chrono')">Ordre Chrono</button>
+    </div>
+
+    <div id="timeline-container" class="layout-release">
+        </div>
+
+
+    <div class="modal-overlay" id="detailsModal">
+        <div class="modal-content" id="modalContentCard">
+            <span class="close-modal" ontouchend="closeModal()">&times;</span>
+            <h3 id="modalSeriesTitle" style="opacity: 0.8; margin:0; font-size: 0.9em;"></h3>
+            <h2 id="modalSeasonTitle" style="margin-top:5px; font-size: 1.5em; line-height:1.1;"></h2>
+            
+            <div class="modal-chrono-context" id="modalContext"></div>
+
+            <button id="modalWatchBtn" class="watch-btn not-watched">Marquer comme VU</button>
+        </div>
+    </div>
+
+
+<script>
+    // ==========================================
+    // 1. LA BASE DE DONNÉES (MISE À JOUR 2025)
+    // ==========================================
+    const walkingDeadData = [
+        // --- ERA 1: LE DÉBUT (An 0) ---
+        { id: 'ftwd_s1', series: 'Fear The Walking Dead', season: 'Saison 1', year: 2015, chronoGroup: 'Ère 1 : L\'Effondrement (An 0)', chronoOrder: 1, colorClass: 'fear-series', context: "Pendant que Rick est dans le coma. Le tout début de l'apocalypse à LA." },
+        { id: 'ftwd_s2', series: 'Fear The Walking Dead', season: 'Saison 2', year: 2016, chronoGroup: 'Ère 1 : L\'Effondrement (An 0)', chronoOrder: 2, colorClass: 'fear-series', context: "Suite directe de la S1, survie en mer." },
+        { id: 'ftwd_s3', series: 'Fear The Walking Dead', season: 'Saison 3', year: 2017, chronoGroup: 'Ère 1 : L\'Effondrement (An 0)', chronoOrder: 3, colorClass: 'fear-series', context: "Se termine juste avant ou pendant le réveil de Rick dans TWD S1." },
+        
+        // --- ERA 2: SURVIE INITIALE (An 1-2) ---
+        { id: 'twd_s1', series: 'The Walking Dead', season: 'Saison 1', year: 2010, chronoGroup: 'Ère 2 : Le Réveil (An 1)', chronoOrder: 4, colorClass: 'twd-series', context: "Le réveil de Rick. Le groupe d'Atlanta." },
+        { id: 'twd_s2', series: 'The Walking Dead', season: 'Saison 2', year: 2011, chronoGroup: 'Ère 2 : Le Réveil (An 1)', chronoOrder: 5, colorClass: 'twd-series', context: "La ferme de Hershel." },
+        
+        // --- ERA 3: LA PRISON (An 2-3) ---
+        { id: 'twd_s3', series: 'The Walking Dead', season: 'Saison 3', year: 2012, chronoGroup: 'Ère 3 : La Prison et le Gouverneur', chronoOrder: 6, colorClass: 'twd-series', context: "La Prison vs Woodbury." },
+        { id: 'twd_s4', series: 'The Walking Dead', season: 'Saison 4', year: 2013, chronoGroup: 'Ère 3 : La Prison et le Gouverneur', chronoOrder: 7, colorClass: 'twd-series', context: "La chute de la prison et la dispersion." },
+        
+        // --- ERA 4 & 5: ALEXANDRIA & NEGAN (An 3-5) ---
+        { id: 'twd_s5', series: 'The Walking Dead', season: 'Saison 5', year: 2014, chronoGroup: 'Ère 4 : La Route vers Alexandria', chronoOrder: 8, colorClass: 'twd-series', context: "Le Terminus, puis l'arrivée à Alexandria." },
+        { id: 'twd_s6', series: 'The Walking Dead', season: 'Saison 6', year: 2015, chronoGroup: 'Ère 5 : La Guerre des Sauveurs', chronoOrder: 9, colorClass: 'twd-series', context: "La découverte de la Colline et la menace des Sauveurs." },
+        { id: 'twd_s7', series: 'The Walking Dead', season: 'Saison 7', year: 2016, chronoGroup: 'Ère 5 : La Guerre des Sauveurs', chronoOrder: 10, colorClass: 'twd-series', context: "Sous le joug de Negan." },
+        { id: 'twd_s8', series: 'The Walking Dead', season: 'Saison 8', year: 2017, chronoGroup: 'Ère 5 : La Guerre des Sauveurs', chronoOrder: 11, colorClass: 'twd-series', context: "La guerre totale contre Negan." },
+        
+        // --- ERA 6: LE SAUT TEMPOREL (An 5-8) ---
+        { id: 'ftwd_s4', series: 'Fear The Walking Dead', season: 'Saison 4', year: 2018, chronoGroup: 'Ère 6 : Les Années Perdues (Ellipse)', chronoOrder: 12, colorClass: 'fear-series', context: "Gros saut dans le temps pour rejoindre la timeline après la guerre de Negan. Morgan arrive." },
+        { id: 'twd_s9_a', series: 'The Walking Dead', season: 'Saison 9 (Ép 1-5)', year: 2018, chronoGroup: 'Ère 6 : Les Années Perdues (Ellipse)', chronoOrder: 13, colorClass: 'twd-series', context: "18 mois après la guerre contre Negan. La construction du pont et le départ de Rick." },
+        { id: 'ftwd_s5', series: 'Fear The Walking Dead', season: 'Saison 5', year: 2019, chronoGroup: 'Ère 6 : Les Années Perdues (Ellipse)', chronoOrder: 14, colorClass: 'fear-series', context: "Se déroule pendant les 6 ans d'ellipse de TWD Saison 9." },
+        
+        // --- ERA 7: LES CHUCHOTEURS & CRM (An 10-12) ---
+        { id: 'twd_s9_b', series: 'The Walking Dead', season: 'Saison 9 (Ép 6-16)', year: 2019, chronoGroup: 'Ère 7 : La Menace des Chuchoteurs (An 10+)', chronoOrder: 15, colorClass: 'twd-series', context: "6 ans après la disparition de Rick. Arrivée des Chuchoteurs." },
+        { id: 'ftwd_s6', series: 'Fear The Walking Dead', season: 'Saison 6', year: 2020, chronoGroup: 'Ère 7 : La Menace des Chuchoteurs (An 10+)', chronoOrder: 16, colorClass: 'fear-series', context: "Parallèle ou légèrement avant TWD S10." },
+        { id: 'wb_s1', series: 'TWD: World Beyond', season: 'Saison 1', year: 2020, chronoGroup: 'Ère 8 : La Génération Civique (CRM)', chronoOrder: 17, colorClass: 'wb-series', context: "10 ans après l'apocalypse, focus sur le CRM. Parallèle à TWD S10." },
+        { id: 'twd_s10', series: 'The Walking Dead', season: 'Saison 10', year: 2019, chronoGroup: 'Ère 7 : La Menace des Chuchoteurs (An 10+)', chronoOrder: 18, colorClass: 'twd-series', context: "La guerre contre Alpha et Beta." },
+        { id: 'wb_s2', series: 'TWD: World Beyond', season: 'Saison 2', year: 2021, chronoGroup: 'Ère 8 : La Génération Civique (CRM)', chronoOrder: 19, colorClass: 'wb-series', context: "Conclusion de l'histoire du CRM et des campus." },
+        
+        // --- ERA 8: LA FIN ET NOUVEAUX DÉPARTS (An 12-13) ---
+        { id: 'ftwd_s7', series: 'Fear The Walking Dead', season: 'Saison 7', year: 2021, chronoGroup: 'Ère 9 : Le Commonwealth et le Texas', chronoOrder: 20, colorClass: 'fear-series', context: "Survivre dans un Texas nucléarisé." },
+        { id: 'twd_s11', series: 'The Walking Dead', season: 'Saison 11', year: 2021, chronoGroup: 'Ère 9 : Le Commonwealth et le Texas', chronoOrder: 21, colorClass: 'twd-series', context: "L'arc du Commonwealth. La conclusion de la série principale." },
+        { id: 'ftwd_s8', series: 'Fear The Walking Dead', season: 'Saison 8', year: 2023, chronoGroup: 'Ère 9 : Le Commonwealth et le Texas', chronoOrder: 22, colorClass: 'fear-series', context: "Dernière saison de Fear, avec un saut dans le temps important vers la fin." },
+        
+        // --- ERA 9: LES SEQUELS (Le présent et futur proche) ---
+        { id: 'dc_s1', series: 'TWD: Dead City', season: 'Saison 1', year: 2023, chronoGroup: 'Ère 10 : Les Nouvelles Aventures (Sequels)', chronoOrder: 23, colorClass: 'spinoff-series', context: "Quelques années après la fin de TWD S11. Maggie et Negan à Manhattan." },
+        { id: 'dd_s1', series: 'TWD: Daryl Dixon', season: 'Saison 1 (France)', year: 2023, chronoGroup: 'Ère 10 : Les Nouvelles Aventures (Sequels)', chronoOrder: 24, colorClass: 'spinoff-series', context: "Peu après TWD S11. Daryl arrive en France." },
+        // AJOUT 2024
+        { id: 'dd_s2', series: 'TWD: Daryl Dixon', season: 'Saison 2 (Book of Carol)', year: 2024, chronoGroup: 'Ère 10 : Les Nouvelles Aventures (Sequels)', chronoOrder: 25, colorClass: 'spinoff-series', context: "Suite directe de la S1 de Daryl. Carol part à sa recherche." },
+        { id: 'towl_s1', series: 'TWD: The Ones Who Live', season: 'Saison 1', year: 2024, chronoGroup: 'Ère 10 : Les Nouvelles Aventures (Sequels)', chronoOrder: 26, colorClass: 'spinoff-series', context: "La conclusion tant attendue de l'histoire de Rick et Michonne face au CRM." },
+        
+        // --- ERA 10: LE FUTUR (2025+) ---
+        // AJOUTS 2025
+        { id: 'dc_s2', series: 'TWD: Dead City', season: 'Saison 2', year: 2025, chronoGroup: 'Ère 11 : Le Futur (2025+)', chronoOrder: 27, colorClass: 'spinoff-series', isFuture: true, context: "La suite des aventures à New York, avec une guerre de territoires à Manhattan. (Prévu 2025)" },
+        { id: 'dd_s3', series: 'TWD: Daryl Dixon', season: 'Saison 3 (Espagne)', year: 2025, chronoGroup: 'Ère 11 : Le Futur (2025+)', chronoOrder: 28, colorClass: 'spinoff-series', isFuture: true, context: "Daryl et Carol continuent leur périple, cette fois-ci en Espagne. (Prévu 2025)" }
+    ];
+
+    // ==========================================
+    // 2. GESTION DE L'ÉTAT (State Management)
+    // ==========================================
+    let currentMode = 'release';
+    // On utilise une clé différente pour le localStorage pour ne pas mélanger avec les tests précédents
+    let watchedEpisodes = JSON.parse(localStorage.getItem('twd_nexus_v2_status')) || {};
+    let currentActiveNodeId = null;
+
+    // ==========================================
+    // 3. FONCTIONS PRINCIPALES
+    // ==========================================
+    
+    // Change le mode d'affichage (Sortie vs Chrono)
+    function setMode(mode) {
+        currentMode = mode;
+        // Gestion visuelle des boutons actifs
+        document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+        // Sur iPad, event.currentTarget est plus fiable
+        if(event && event.currentTarget) event.currentTarget.classList.add('active');
+        
+        // Change la classe du conteneur pour le CSS
+        const container = document.getElementById('timeline-container');
+        container.className = mode === 'release' ? 'layout-release' : 'layout-chrono';
+        
+        // Relance le rendu
+        renderTimeline();
+    }
+
+    // Calcule le pourcentage de progression
+    function calculateProgress() {
+        // On ne compte pas les séries futures dans le total pour le 100%
+        const releastedItems = walkingDeadData.filter(item => !item.isFuture);
+        const total = releastedItems.length;
+        let watchedCount = 0;
+        
+        walkingDeadData.forEach(item => { 
+            if(watchedEpisodes[item.id] && !item.isFuture) watchedCount++; 
+        });
+        
+        let percentage = total === 0 ? 0 : Math.round((watchedCount / total) * 100);
+        // Sécurité pour ne pas dépasser 100% si la logique change
+        if (percentage > 100) percentage = 100;
+
+        document.getElementById('progress-text').innerText = percentage + '%';
+        document.getElementById('progress-fill').style.width = percentage + '%';
+    }
+
+    // Coche/Décoche une saison
+    function toggleWatchedStatus(id) {
+        // Vérifie si c'est une série future (on ne peut pas la cocher)
+        const item = walkingDeadData.find(i => i.id === id);
+        if(item && item.isFuture) return; 
+
+        if(watchedEpisodes[id]) { 
+            delete watchedEpisodes[id]; 
+        } else { 
+            watchedEpisodes[id] = true; 
+        }
+        // Sauvegarde
+        localStorage.setItem('twd_nexus_v2_status', JSON.stringify(watchedEpisodes));
+        
+        // Met à jour l'interface
+        updateModalButtonState(id);
+        // Met à jour la carte spécifique sans tout re-rendre (plus efficace)
+        updateNodeVisualState(id);
+        calculateProgress();
+    }
+
+    // ==========================================
+    // 4. RENDU VISUEL (Rendering)
+    // ==========================================
+    
+    // Fonction principale qui dessine la timeline
+    function renderTimeline() {
+        const container = document.getElementById('timeline-container');
+        container.innerHTML = ''; // On vide tout
+        let dataToRender = [...walkingDeadData]; // Copie des données
+
+        if (currentMode === 'chrono') {
+            // --- MODE CHRONO ---
+            dataToRender.sort((a, b) => a.chronoOrder - b.chronoOrder);
+            let lastGroup = '';
+            dataToRender.forEach(item => {
+                // Ajout des séparateurs d'Ère
+                if (item.chronoGroup !== lastGroup) {
+                    const separator = document.createElement('div');
+                    separator.className = 'chrono-separator';
+                    separator.innerHTML = `<span>${item.chronoGroup}</span>`;
+                    container.appendChild(separator);
+                    lastGroup = item.chronoGroup;
+                }
+                container.appendChild(createNodeElement(item));
+            });
+        } else {
+             // --- MODE SORTIE ---
+             // Le tableau est déjà +/- dans l'ordre de sortie, on l'affiche tel quel
+             dataToRender.forEach(item => {
+                container.appendChild(createNodeElement(item));
+            });
+        }
+    }
+
+    // Crée l'élément HTML pour une carte de saison
+    function createNodeElement(item) {
+        const node = document.createElement('div');
+        node.className = `node ${item.colorClass}`;
+        node.id = `node-${item.id}`; // ID unique pour mises à jour ciblées
+        if(watchedEpisodes[item.id]) node.classList.add('watched');
+        
+        let futureBadge = item.isFuture ? '<span class="future-badge">Bientôt</span>' : '';
+        let yearDisplay = item.isFuture ? `Prévu : ${item.year}` : `Sortie : ${item.year}`;
+
+        // Structure interne de la carte
+        // pointer-events: none sur les enfants assure que le tap est capturé par le parent .node
+        node.innerHTML = `
+            <div style="pointer-events: none;">
+                <div class="series-title">${item.series} ${futureBadge}</div>
+                <div class="season-title">${item.season}</div>
+            </div>
+            <div class="release-year" style="pointer-events: none;">${yearDisplay}</div>
+        `;
+
+        // L'événement crucial pour iOS : ontouchend au lieu de onclick
+        node.ontouchend = function(e) {
+            // Empêche le "double firing" si l'OS convertit le touch en click
+            e.preventDefault(); 
+            openModal(item); 
+        };
+        
+        return node;
+    }
+
+    // Met à jour visuellement une seule node (pour la coche verte)
+    function updateNodeVisualState(id) {
+        const node = document.getElementById(`node-${id}`);
+        if (!node) return;
+        if(watchedEpisodes[id]) {
+            node.classList.add('watched');
+        } else {
+            node.classList.remove('watched');
+        }
+    }
+
+    // ==========================================
+    // 5. LOGIQUE DE LA MODALE (Pop-up)
+    // ==========================================
+    const modal = document.getElementById('detailsModal');
+    const watchBtn = document.getElementById('modalWatchBtn');
+
+    function openModal(item) {
+        currentActiveNodeId = item.id;
+        // Remplissage des infos
+        document.getElementById('modalSeriesTitle').innerText = item.series;
+        document.getElementById('modalSeasonTitle').innerText = item.season;
+        document.getElementById('modalContext').innerText = item.context;
+        
+        // Couleurs de la modale
+        const modalCard = document.getElementById('modalContentCard');
+        modalCard.classList.remove('twd-series', 'fear-series', 'wb-series', 'spinoff-series');
+        modalCard.classList.add(item.colorClass);
+
+        // Gestion du bouton "Vu"
+        updateModalButtonState(item.id, item.isFuture);
+        
+        // Affichage et blocage du scroll arrière-plan
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+
+    function updateModalButtonState(id, isFuture) {
+        // Si c'est une série future, on désactive le bouton
+        if (isFuture) {
+            watchBtn.innerText = "Pas encore disponible";
+            watchBtn.style.opacity = "0.5";
+            watchBtn.style.cursor = "not-allowed";
+            watchBtn.classList.remove('is-watched', 'not-watched');
+            return;
+        }
+
+        // Sinon, comportement normal
+        watchBtn.style.opacity = "1";
+        watchBtn.style.cursor = "pointer";
+        if(watchedEpisodes[id]) {
+            watchBtn.innerText = "Marquer comme NON VU";
+            watchBtn.classList.remove('not-watched'); watchBtn.classList.add('is-watched');
+        } else {
+            watchBtn.innerText = "Marquer comme VU";
+            watchBtn.classList.remove('is-watched'); watchBtn.classList.add('not-watched');
+        }
+    }
+
+    function closeModal() {
+        modal.style.display = 'none';
+        currentActiveNodeId = null;
+        // Réactive le scroll du body
+        document.body.style.overflow = 'auto';
+    }
+
+    // --- LISTENERS TACTILES POUR LA MODALE ---
+    // Utilisation de ontouchend pour la réactivité iOS
+    
+    watchBtn.ontouchend = function(e) { 
+        e.preventDefault();
+        if(currentActiveNodeId) toggleWatchedStatus(currentActiveNodeId); 
+    };
+
+    // Fermer en touchant l'arrière-plan sombre
+    modal.ontouchend = function(e) {
+        if (e.target === modal) {
+            e.preventDefault();
+            closeModal();
+        }
+    };
+
+    // ==========================================
+    // 6. INITIALISATION
+    // ==========================================
+    calculateProgress();
+    renderTimeline();
+    // Force l'état visuel actif du premier bouton au chargement
+    document.querySelector('.mode-btn').classList.add('active');
+
+</script>
+</body>
+</html>
